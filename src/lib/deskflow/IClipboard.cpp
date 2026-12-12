@@ -8,6 +8,7 @@
 #include "deskflow/IClipboard.h"
 
 #include "base/Log.h"
+#include "deskflow/ClipboardBitmapCodec.h"
 
 #include <assert.h>
 #include <vector>
@@ -62,6 +63,12 @@ void IClipboard::unmarshall(IClipboard *clipboard, const std::string_view &data,
       // then one of them will get a format >= TotalFormats here.
       if (format < IClipboard::Format::TotalFormats) {
         clipboard->add(format, std::string(index, size));
+      } else if (static_cast<uint32_t>(format) == deskflow::clipboard::kWireFormatPngBitmap) {
+        if (auto dib = deskflow::clipboard::decodePngToDib(std::string_view(index, size)); dib) {
+          clipboard->add(Format::Bitmap, *dib);
+        } else {
+          LOG_ERR("clipboard unmarshall: dropped undecodable png bitmap");
+        }
       }
       index += size;
     }
@@ -115,6 +122,48 @@ std::string IClipboard::marshall(const IClipboard *clipboard)
     clipboard->close();
   }
 
+  return data;
+}
+
+std::string IClipboard::encodeForTransfer(const std::string &marshalled)
+{
+  const char *index = marshalled.data();
+  const char *const end = index + marshalled.size();
+  if (end - index < 4) {
+    return marshalled;
+  }
+  const uint32_t numFormats = readUInt32(index);
+  index += 4;
+
+  std::string data;
+  writeUInt32(&data, numFormats);
+  for (uint32_t i = 0; i < numFormats; ++i) {
+    if (end - index < 8) {
+      return marshalled;
+    }
+    const uint32_t format = readUInt32(index);
+    const uint32_t size = readUInt32(index + 4);
+    index += 8;
+    if (size > static_cast<uint32_t>(end - index)) {
+      return marshalled;
+    }
+    const std::string_view payload(index, size);
+    index += size;
+
+    if (format == static_cast<uint32_t>(Format::Bitmap)) {
+      if (auto png = deskflow::clipboard::encodeDibAsPng(payload); png) {
+        LOG_DEBUG("clipboard bitmap compressed for transfer: %u -> %zu bytes", size, png->size());
+        writeUInt32(&data, deskflow::clipboard::kWireFormatPngBitmap);
+        writeUInt32(&data, static_cast<uint32_t>(png->size()));
+        data += *png;
+        continue;
+      }
+      LOG_DEBUG("clipboard bitmap layout not compressible, sending raw dib");
+    }
+    writeUInt32(&data, format);
+    writeUInt32(&data, size);
+    data += payload;
+  }
   return data;
 }
 

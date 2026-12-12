@@ -126,6 +126,14 @@ public:
   */
   static std::string marshall(const IClipboard *clipboard);
 
+  //! Prepare marshalled data for the network
+  /*!
+  Returns \p marshalled with each bitmap replaced by its PNG-compressed wire
+  form (see ClipboardBitmapCodec.h). unmarshall() accepts either form. Peers
+  that predate the PNG form skip it, losing only the image.
+  */
+  static std::string encodeForTransfer(const std::string &marshalled);
+
   //! Unmarshall clipboard data
   /*!
   Extract marshalled clipboard data and store it in \p clipboard.

@@ -172,7 +172,13 @@ public:
 
   EventQueueTimer *newOneShotTimer(double, void *) override
   {
+    ++m_oneShotTimers;
     return timer();
+  }
+
+  int oneShotTimers() const
+  {
+    return m_oneShotTimers;
   }
 
   void deleteTimer(EventQueueTimer *) override
@@ -235,6 +241,7 @@ private:
   };
 
   int m_timerStorage = 0;
+  int m_oneShotTimers = 0;
   std::map<HandlerKey, EventHandler> m_handlers;
   std::vector<Event> m_addedEvents;
 };
@@ -315,6 +322,22 @@ void ServerProxyTests::handleData_incompleteMessage_queuesDisconnectRequest()
   QVERIFY(request != nullptr);
   QVERIFY(request->kind() == Client::DisconnectRequest::Kind::Disconnect);
   QCOMPARE(QString::fromUtf8(request->message()), QStringLiteral("incomplete message from server"));
+}
+
+void ServerProxyTests::handleData_anyMessage_resetsKeepAliveAlarm()
+{
+  // a large clipboard transfer queues the server's keep-alive behind it;
+  // the data still flowing must keep the alarm from declaring the server dead
+  RecordingEventQueue events;
+  FakeStream stream;
+  ServerProxy proxy(undereferenceableClient(), &stream, &events);
+  const auto armed = events.oneShotTimers();
+
+  stream.push(kMsgCNoop);
+  QVERIFY(events.dispatchEvent(Event(EventTypes::StreamInputReady, stream.getEventTarget())));
+
+  QCOMPARE(events.oneShotTimers(), armed + 1);
+  QVERIFY(events.addedEvents().empty());
 }
 
 void ServerProxyTests::parseHandshakeMessage_protocolError_queuesRefusalRequest()

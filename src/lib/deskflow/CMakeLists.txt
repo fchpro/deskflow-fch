@@ -34,6 +34,8 @@ add_library(${lib_name} STATIC ${PLATFORM_CODE}
   ClientApp.cpp
   ClientApp.h
   ClipboardTypes.h
+  ClipboardBitmapCodec.cpp
+  ClipboardBitmapCodec.h
   Clipboard.cpp
   Clipboard.h
   ClipboardChunk.cpp
@@ -95,6 +97,7 @@ target_link_libraries(${lib_name}
     common
     Qt6::Network
   PRIVATE
+    Qt6::Gui
     platform
 )
 

@@ -14,6 +14,14 @@ create_test(
 )
 
 create_test(
+  NAME ClipboardBitmapCodecTests
+  DEPENDS app
+  LIBS arch base io Qt6::Gui ${extra_libs}
+  SOURCE ClipboardBitmapCodecTests.cpp
+  WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/deskflow"
+)
+
+create_test(
   NAME ClipboardChunksTests
   DEPENDS app
   LIBS arch base io ${extra_libs}

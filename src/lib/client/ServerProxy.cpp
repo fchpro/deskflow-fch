@@ -81,6 +81,7 @@ void ServerProxy::handleData()
 {
   // handle messages until there are no more.  first read message code.
   uint8_t code[4];
+  bool received = false;
   uint32_t n = m_stream->read(code, 4);
   while (n != 0) {
     // verify we got an entire code
@@ -118,6 +119,14 @@ void ServerProxy::handleData()
 
     // next message
     n = m_stream->read(code, 4);
+    received = true;
+  }
+
+  // any complete message proves the server is alive. a large clipboard
+  // transfer can hold the server's keep-alive behind it in the stream for
+  // longer than the death timeout.
+  if (received) {
+    resetKeepAliveAlarm();
   }
 
   flushCompressedMouse();
@@ -374,8 +383,8 @@ bool ServerProxy::onGrabClipboard(ClipboardID id)
 
 void ServerProxy::onClipboardChanged(ClipboardID id, const IClipboard *clipboard)
 {
-  std::string data = IClipboard::marshall(clipboard);
-  LOG_DEBUG("sending clipboard %d seqnum=%d", id, m_seqNum);
+  std::string data = IClipboard::encodeForTransfer(IClipboard::marshall(clipboard));
+  LOG_DEBUG("sending clipboard %d seqnum=%d size=%zu", id, m_seqNum, data.size());
 
   StreamChunker::sendClipboard(data, data.size(), id, m_seqNum, m_events, this);
 }

@@ -45,3 +45,11 @@ create_test(
   SOURCE LeftModifierSwapTests.cpp
   WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/server"
 )
+
+create_test(
+  NAME ClientProxyClipboardTests
+  DEPENDS server
+  LIBS base arch app io ${extra_libs}
+  SOURCE ClientProxyClipboardTests.cpp
+  WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/src/lib/server"
+)

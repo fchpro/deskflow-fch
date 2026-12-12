@@ -41,8 +41,17 @@ void ClientProxy1_6::setClipboard(ClipboardID id, const IClipboard *clipboard)
 
     std::string data = m_clipboard[id].m_clipboard.marshall();
 
+    // Windows and macOS back both clipboard ids with one OS clipboard, so the
+    // selection usually repeats the clipboard just sent. Sending it again
+    // doubles a large transfer (a screenshot is tens of MB) for nothing.
+    if (id == kClipboardSelection && data == m_clipboard[kClipboardClipboard].m_clipboard.marshall()) {
+      LOG_DEBUG("not sending clipboard %d to \"%s\", same as clipboard %d", id, getName().c_str(), kClipboardClipboard);
+      return;
+    }
+
+    data = IClipboard::encodeForTransfer(data);
     size_t size = data.size();
-    LOG_DEBUG("sending clipboard %d to \"%s\"", id, getName().c_str());
+    LOG_DEBUG("sending clipboard %d to \"%s\" size=%zu", id, getName().c_str(), size);
 
     StreamChunker::sendClipboard(data, size, id, 0, m_events, this);
   }
