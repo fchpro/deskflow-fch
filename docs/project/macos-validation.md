@@ -144,3 +144,9 @@ Both have 124-byte BITMAPV5HEADER, 32 bpp, BI_BITFIELDS=3, masks `00ff0000/0000f
 ### Artifact boundaries
 
 All new probes/logs/fixtures/backups are under `.ltemp/native-20260921`, verified excluded by `git check-ignore` through local `.git/info/exclude`. Nothing there is staged. Lock evidence and proposed policy are in the item-10 lock decision document. Initial dependency-audit parser failure is retained separately; it mistakenly counted universal-architecture headers and dylib IDs as dependencies. Corrected audit selects arm64 and excludes LC_ID_DYLIB; no package mutation was used to silence it.
+
+## PNG clipboard transport install, 2026-12-12
+
+- Fast-forwarded to `44a97d186`; `build-validation` passed (BUILD_STREAMING=ON). ClipboardBitmapCodecTests 11, ClientProxyClipboardTests 5, ServerProxyTests 6, ClipboardTests 12, ClipboardChunksTests 8: all pass. OSXClipboardTests not run (general clipboard guard).
+- Signed (team 5KGS79Q5Y7, hardened runtime), strict/deep verify passed, 88 Mach-O. Core reports `44a97d18`; TLS1.3 reconnect observed. Backup `/Applications/Deskflow-pre-clipboard-png.app`; settings/cert/trust byte-identical (`.ltemp/clipboard-png/settings-before/`).
+- Log config: Debug/file logging predates this install (left by the earlier `clipboard-focus-retest` session; original at `.ltemp/clipboard-focus-retest/settings-before.conf`). This install only repointed `file=` temporarily and restored `.ltemp/clipboard-png/Deskflow.conf.before`.
