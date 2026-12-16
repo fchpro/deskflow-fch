@@ -9,6 +9,9 @@
 #pragma once
 
 #include "common/Enums.h"
+#ifdef __APPLE__
+#include "deskflow/ClipboardTransfer.h"
+#endif
 #include "deskflow/ClipboardChunk.h"
 #include "deskflow/ClipboardTypes.h"
 #include "deskflow/KeyTypes.h"
@@ -47,6 +50,10 @@ public:
   //@{
 
   void onInfoChanged();
+#ifdef __APPLE__
+  bool backgroundClipboard() const { return m_transfer != nullptr; }
+  void sendBackgroundClipboard() { m_transfer->leave(); }
+#endif
   bool onGrabClipboard(ClipboardID);
   void onClipboardChanged(ClipboardID, const IClipboard *);
 
@@ -106,6 +113,9 @@ private:
 private:
   using MessageParser = ConnectionResult (ServerProxy::*)(const uint8_t *);
 
+#ifdef __APPLE__
+  std::unique_ptr<deskflow::clipboard::Transfer> m_transfer;
+#endif
   Client *m_client = nullptr;
   deskflow::IStream *m_stream = nullptr;
 

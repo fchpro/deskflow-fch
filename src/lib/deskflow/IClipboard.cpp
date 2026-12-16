@@ -17,7 +17,8 @@
 // IClipboard
 //
 
-void IClipboard::unmarshall(IClipboard *clipboard, const std::string_view &data, Time time)
+void IClipboard::unmarshall(IClipboard *clipboard, const std::string_view &data, Time time,
+                            std::string *nativePng, size_t maxBytes)
 {
   assert(clipboard != nullptr);
 
@@ -29,12 +30,12 @@ void IClipboard::unmarshall(IClipboard *clipboard, const std::string_view &data,
     clipboard->empty();
 
     // read the number of formats
-    const uint32_t numFormats = readUInt32(index);
     if (end - index < 4) {
       LOG_ERR("clipboard unmarshall: truncated header");
       clipboard->close();
       return;
     }
+    const uint32_t numFormats = readUInt32(index);
     index += 4;
 
     // read each format
@@ -61,10 +62,10 @@ void IClipboard::unmarshall(IClipboard *clipboard, const std::string_view &data,
       // save the data if it's a known format.  if either the client
       // or server supports more clipboard formats than the other
       // then one of them will get a format >= TotalFormats here.
-      if (format < IClipboard::Format::TotalFormats) {
+      if (static_cast<uint32_t>(format) < static_cast<uint32_t>(IClipboard::Format::TotalFormats)) {
         clipboard->add(format, std::string(index, size));
       } else if (static_cast<uint32_t>(format) == deskflow::clipboard::kWireFormatPngBitmap) {
-        if (auto dib = deskflow::clipboard::decodePngToDib(std::string_view(index, size)); dib) {
+        if (auto dib = deskflow::clipboard::decodePngToDib(std::string_view(index, size), nativePng, maxBytes); dib) {
           clipboard->add(Format::Bitmap, *dib);
         } else {
           LOG_ERR("clipboard unmarshall: dropped undecodable png bitmap");

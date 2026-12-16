@@ -8,6 +8,7 @@
 
 #include "base/Log.h"
 #include "deskflow/ClipboardChunk.h"
+#include "deskflow/OptionTypes.h"
 #include "deskflow/ProtocolUtil.h"
 #include "deskflow/StreamChunker.h"
 #include "io/IStream.h"
@@ -30,6 +31,32 @@ ClientProxy1_6::~ClientProxy1_6()
 {
   m_events->removeHandler(EventTypes::ClipboardSending, this);
 }
+
+#ifdef _WIN32
+void ClientProxy1_6::setOptions(const OptionsList &options)
+{
+  m_transfer.reset();
+  m_offer = 0;
+  for (size_t i = 0; i + 1 < options.size(); i += 2)
+    if (options[i] == kOptionBackgroundClipboard)
+      m_offer = options[i + 1];
+  ClientProxy1_5::setOptions(options);
+}
+
+bool ClientProxy1_6::parseMessage(const uint8_t *code)
+{
+  if (!memcmp(code, "BCOK", 4)) {
+    uint32_t limit = 0;
+    if (!ProtocolUtil::readf(getStream(), "%4i", &limit) || !limit || limit > m_offer || m_transfer)
+      return false;
+    m_transfer = std::make_unique<deskflow::clipboard::Transfer>(m_events, getStream(), limit);
+    return true;
+  }
+  if (m_transfer && m_transfer->matches(code))
+    return m_transfer->receive(code);
+  return ClientProxy1_5::parseMessage(code);
+}
+#endif
 
 void ClientProxy1_6::setClipboard(ClipboardID id, const IClipboard *clipboard)
 {

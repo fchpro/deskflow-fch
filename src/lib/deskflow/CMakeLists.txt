@@ -9,11 +9,13 @@ set(lib_name app)
 # arch
 if(WIN32)
   set(PLATFORM_CODE
+    win32/NativeClipboard.cpp
     win32/AppUtilWindows.cpp
     win32/AppUtilWindows.h
   )
 elseif(UNIX)
   set(PLATFORM_CODE
+    $<$<PLATFORM_ID:Darwin>:unix/NativeClipboard.mm>
     unix/AppUtilUnix.cpp
     unix/AppUtilUnix.h
     unix/DeskflowXkbKeyboard.cpp
@@ -33,6 +35,8 @@ add_library(${lib_name} STATIC ${PLATFORM_CODE}
   Chunk.h
   ClientApp.cpp
   ClientApp.h
+  ClipboardFiles.cpp
+  ClipboardFiles.h
   ClipboardTypes.h
   ClipboardBitmapCodec.cpp
   ClipboardBitmapCodec.h
@@ -91,6 +95,10 @@ add_library(${lib_name} STATIC ${PLATFORM_CODE}
   ipc/CoreIpcServer.cpp
   ipc/CoreIpcServer.h
 )
+
+if(WIN32 OR APPLE)
+  target_sources(${lib_name} PRIVATE ClipboardTransfer.cpp ClipboardTransfer.h NativeClipboard.h)
+endif()
 
 target_link_libraries(${lib_name}
   PUBLIC

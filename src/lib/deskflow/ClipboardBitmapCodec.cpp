@@ -166,7 +166,7 @@ std::optional<std::string> encodeDibAsPng(std::string_view dib)
   return payload;
 }
 
-std::optional<std::string> decodePngToDib(std::string_view payload)
+std::optional<std::string> decodePngToDib(std::string_view payload, std::string *nativePng, size_t maxBytes)
 {
 #if Q_BYTE_ORDER != Q_LITTLE_ENDIAN
   return std::nullopt;
@@ -183,7 +183,7 @@ std::optional<std::string> decodePngToDib(std::string_view payload)
     return std::nullopt;
   }
   const auto layout = parseHeader(prefix);
-  if (!layout || layout->pixelOffset != prefix.size()) {
+  if (!layout || layout->pixelOffset != prefix.size() || prefix.size() + suffix.size() + layout->pixelBytes > maxBytes) {
     LOG_ERR("clipboard png bitmap: unsupported dib header");
     return std::nullopt;
   }
@@ -215,6 +215,22 @@ std::optional<std::string> decodePngToDib(std::string_view payload)
     std::memcpy(pixels + static_cast<size_t>(dstRow) * layout->stride, image.constScanLine(y), rowBytes);
   }
   dib.append(suffix);
+  if (nativePng) {
+    // A Win32 BI_RGB bitmap can have an entirely unused (zero) alpha
+    // channel. Keep the DIB exact, but make its public PNG visible.
+    bool unusedAlpha = layout->bytesPerPixel == 4 && qFromLittleEndian<quint32>(prefix.data() + 16) == kBiRgb;
+    for (qsizetype i = 3; unusedAlpha && i < image.sizeInBytes(); i += 4)
+      unusedAlpha = image.constBits()[i] == 0;
+    if (unusedAlpha) {
+      QByteArray opaque;
+      QBuffer out(&opaque);
+      out.open(QIODevice::WriteOnly);
+      if (image.convertToFormat(QImage::Format_RGB32).save(&out, "PNG", kPngQuality))
+        *nativePng = opaque.toStdString();
+    } else {
+      nativePng->assign(payload);
+    }
+  }
   return dib;
 }
 

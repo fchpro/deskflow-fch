@@ -312,6 +312,7 @@ private:
 
   // event handlers
   void handleShapeChanged(BaseClientProxy *client);
+  bool backgroundClipboard() const;
   void handleClipboardGrabbed(const Event &event, BaseClientProxy *client);
   void handleClipboardChanged(const Event &event, BaseClientProxy *client);
   void handleKeyDownEvent(const Event &event);

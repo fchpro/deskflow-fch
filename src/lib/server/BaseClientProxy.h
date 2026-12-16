@@ -46,6 +46,9 @@ public:
   /*!
   Return if this proxy is for client or primary.
   */
+  virtual bool backgroundClipboard() const { return false; }
+  virtual void sendBackgroundClipboard() {}
+
   virtual bool isPrimary() const
   {
     return false;

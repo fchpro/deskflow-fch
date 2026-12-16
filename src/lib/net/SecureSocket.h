@@ -71,6 +71,7 @@ public:
   void initSsl(bool server);
   bool loadCertificate(const QString &filename);
   // Called only after the input application handshake has accepted the peer.
+  static bool authenticatedPeer(deskflow::IStream *stream);
   static void streamingConnected(deskflow::IStream *stream, const QString &clientName, bool server);
   static void streamingDisconnected(deskflow::IStream *stream);
 
