@@ -20,6 +20,7 @@
 #include "deskflow/StreamChunker.h"
 #include "deskflow/ipc/CoreIpc.h"
 #include "io/IStream.h"
+#include "net/SecureSocket.h"
 
 #include <cstring>
 
@@ -218,6 +219,10 @@ ServerProxy::ConnectionResult ServerProxy::parseMessage(const uint8_t *code)
 {
   using enum ConnectionResult;
 
+#ifdef __APPLE__
+  if (m_transfer && m_transfer->matches(code))
+    return m_transfer->receive(code) ? Okay : Disconnect;
+#endif
   if (memcmp(code, kMsgDMouseMove, 4) == 0) {
     mouseMove();
   }
@@ -809,6 +814,20 @@ void ServerProxy::setOptions()
 
   // forward
   m_client->setOptions(options);
+
+#ifdef __APPLE__
+  m_transfer.reset();
+  for (size_t i = 0; i < options.size(); i += 2) {
+    if (options[i] == kOptionBackgroundClipboard && SecureSocket::authenticatedPeer(m_stream)) {
+      const auto limit = std::min<size_t>(options[i + 1], m_client->getMaximumClipboardReceiveSizeBytes());
+      if (limit) {
+        m_transfer = std::make_unique<deskflow::clipboard::Transfer>(m_events, m_stream, limit);
+        ProtocolUtil::writef(m_stream, "BCOK%4i", uint32_t(limit));
+      }
+      break;
+    }
+  }
+#endif
 
   // update modifier table
   for (uint32_t i = 0, n = (uint32_t)options.size(); i < n; i += 2) {

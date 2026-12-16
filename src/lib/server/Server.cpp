@@ -485,9 +485,13 @@ void Server::switchScreen(BaseClientProxy *dst, int32_t x, int32_t y, bool forSc
       return;
     }
 
+    const bool background = backgroundClipboard();
+    if (background && m_active == m_primaryClient)
+      dst->sendBackgroundClipboard();
+
     // update the primary client's clipboards if we're leaving the
     // primary screen.
-    if (m_active == m_primaryClient && m_enableClipboard) {
+    if (!background && m_active == m_primaryClient && m_enableClipboard) {
       for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
         const ClipboardInfo &clipboard = m_clipboards[id];
         if (clipboard.m_clipboardOwner == getName(m_primaryClient)) {
@@ -522,7 +526,7 @@ void Server::switchScreen(BaseClientProxy *dst, int32_t x, int32_t y, bool forSc
     ).second;
     m_active->enter(x, y, m_seqNum, enterMask, forScreensaver);
 
-    if (m_enableClipboard) {
+    if (!background && m_enableClipboard) {
       // send the clipboard data to new active screen
       for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
         // Hackity hackity hack
@@ -1113,6 +1117,19 @@ void Server::sendOptions(BaseClientProxy *client) const
     }
   }
 
+#ifdef _WIN32
+  // The negotiated path represents one shared OS clipboard per endpoint.
+  // Keep ordinary Deskflow ownership and fan-out for multi-client layouts.
+  int screens = 0;
+  for (auto it = m_config->begin(); it != m_config->end(); ++it)
+    ++screens;
+  if (screens == 2 && m_enableClipboard && m_maximumClipboardSize && !client->isPrimary() &&
+      SecureSocket::authenticatedPeer(client->getStream())) {
+    optionsList.push_back(kOptionBackgroundClipboard);
+    optionsList.push_back(static_cast<uint32_t>(std::min<size_t>(getMaximumClipboardSizeBytes(), INT32_MAX)));
+  }
+#endif
+
   // send the options
   client->resetOptions();
   client->setOptions(optionsList);
@@ -1201,9 +1218,19 @@ void Server::handleShapeChanged(BaseClientProxy *client)
   }
 }
 
+bool Server::backgroundClipboard() const
+{
+  if (!m_enableClipboard || m_clients.size() != 2)
+    return false;
+  for (const auto &[name, client] : m_clients)
+    if (client != m_primaryClient)
+      return client->backgroundClipboard();
+  return false;
+}
+
 void Server::handleClipboardGrabbed(const Event &event, BaseClientProxy *grabber)
 {
-  if (!m_enableClipboard || (m_maximumClipboardSize == 0)) {
+  if (backgroundClipboard() || !m_enableClipboard || (m_maximumClipboardSize == 0)) {
     return;
   }
 

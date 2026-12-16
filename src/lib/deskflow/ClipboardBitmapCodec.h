@@ -35,6 +35,6 @@ inline constexpr uint32_t kWireFormatPngBitmap = 3;
 std::optional<std::string> encodeDibAsPng(std::string_view dib);
 
 //! Rebuild the DIB from encodeDibAsPng() output; nullopt if invalid.
-std::optional<std::string> decodePngToDib(std::string_view payload);
+std::optional<std::string> decodePngToDib(std::string_view payload, std::string *nativePng = nullptr, size_t maxBytes = SIZE_MAX);
 
 } // namespace deskflow::clipboard

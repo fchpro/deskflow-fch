@@ -532,6 +532,16 @@ SecureSocket *secureStream(deskflow::IStream *stream)
   return dynamic_cast<SecureSocket *>(stream);
 }
 }
+bool SecureSocket::authenticatedPeer(deskflow::IStream *stream)
+{
+  auto *socket = secureStream(stream);
+  if (!socket)
+    return false;
+  std::scoped_lock lock(socket->ssl_mutex_);
+  return socket->m_securityLevel == SecurityLevel::PeerAuth && socket->m_peerVerified &&
+         socket->m_secureReady && !socket->m_fatal;
+}
+
 void SecureSocket::streamingDisconnected(deskflow::IStream *stream)
 {
   if (auto *socket = secureStream(stream)) {

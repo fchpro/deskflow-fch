@@ -44,6 +44,8 @@ OSXClipboard::OSXClipboard() : m_time(0), m_pboard(nullptr)
 OSXClipboard::~OSXClipboard()
 {
   clearConverters();
+  if (m_pboard)
+    CFRelease(m_pboard);
 }
 
 bool OSXClipboard::empty()

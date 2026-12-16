@@ -243,6 +243,12 @@ bool Client::leave()
   deskflow::streaming::finishOrdinaryInput([this]{m_screen->leave();});
 
   if (m_enableClipboard) {
+#ifdef __APPLE__
+    if (m_server && m_server->backgroundClipboard()) {
+      m_server->sendBackgroundClipboard();
+      return true;
+    }
+#endif
     // send clipboards that we own and that have changed
     for (ClipboardID id = 0; id < kClipboardEnd; ++id) {
       if (m_ownClipboard[id]) {
@@ -643,6 +649,10 @@ void Client::handleClipboardGrabbed(const Event &event)
 
   const auto *info = static_cast<const IScreen::ClipboardInfo *>(event.getData());
 
+#ifdef __APPLE__
+  if (m_server && m_server->backgroundClipboard())
+    return;
+#endif
   // grab ownership
   m_server->onGrabClipboard(info->m_id);
 
